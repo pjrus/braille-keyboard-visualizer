@@ -83,12 +83,14 @@ export function makeTextSprite(
   context.fillText(text, padding, height / 2);
 
   const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
 
   const material = new THREE.SpriteMaterial({
     map: texture,
     transparent: true,
     depthTest: false,
+    toneMapped: false,
   });
   const sprite = new THREE.Sprite(material);
   const scale = 0.0055;

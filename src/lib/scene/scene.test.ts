@@ -125,4 +125,22 @@ describe("scene - camera animation regressions (PR #10)", () => {
     expect(() => vi.advanceTimersByTime(800)).not.toThrow();
     expect(scene.camera.position.distanceTo(disposedPos)).toBe(0);
   });
+
+  it("orbits smoothly around the target between opposite views without passing through the origin", () => {
+    const scene = createScene(canvas);
+    scene.camera.position.set(0, 0, 6);
+    scene.controls.target.set(0, 0, 0);
+    scene.controls.update();
+
+    scene.orbitTo("back");
+
+    // Halfway through a 180-degree orbit, the camera should stay at radius ~6 instead of distance 0.
+    vi.advanceTimersByTime(300);
+    expect(scene.camera.position.distanceTo(scene.controls.target)).toBeGreaterThan(5.5);
+
+    vi.advanceTimersByTime(400);
+    expect(scene.camera.position.z).toBeCloseTo(-6, 1);
+
+    scene.dispose();
+  });
 });

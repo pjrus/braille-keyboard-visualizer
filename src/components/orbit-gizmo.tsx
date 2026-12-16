@@ -10,7 +10,8 @@ export type OrbitGizmoHandle = { sync: (sceneController: SceneController) => voi
 
 const DRAG_AZIMUTH_SPEED = 0.014;
 const DRAG_POLAR_SPEED = 0.014;
-const THUMB_RADIUS = 40;
+const DEFAULT_THUMB_RADIUS = 40;
+const THUMB_EDGE_MARGIN = 12;
 const DEPTH_SCALE_MIN = 0.72;
 const DEPTH_SCALE_RANGE = 0.28;
 
@@ -23,8 +24,12 @@ const ORBIT_MARKERS: readonly { name: OrbitView; label: string; className: strin
   { name: "back", label: "Bk", className: "orbit-marker--back" },
 ]);
 
-export const OrbitGizmo = forwardRef<OrbitGizmoHandle, { sceneControllerRef: RefObject<SceneController | null> }>(
-  function OrbitGizmo({ sceneControllerRef }, ref) {
+export const OrbitGizmo = forwardRef<
+  OrbitGizmoHandle,
+  { sceneControllerRef: RefObject<SceneController | null>; onOrbitInteract?: () => void }
+>(
+  function OrbitGizmo({ sceneControllerRef, onOrbitInteract }, ref) {
+    const sphereRef = useRef<HTMLDivElement | null>(null);
     const thumbRef = useRef<HTMLSpanElement | null>(null);
     const buttonRefs = useRef(new Map<OrbitView, HTMLButtonElement>());
     const dragRef = useRef({
@@ -41,9 +46,13 @@ export const OrbitGizmo = forwardRef<OrbitGizmoHandle, { sceneControllerRef: Ref
             return;
           }
 
+          const sphereWidth = sphereRef.current?.clientWidth ?? 0;
+          const thumbRadius = sphereWidth > 0
+            ? Math.max(12, sphereWidth / 2 - THUMB_EDGE_MARGIN)
+            : DEFAULT_THUMB_RADIUS;
           const direction = sceneController.getOrbitDirection();
-          const x = direction.x * THUMB_RADIUS;
-          const y = -direction.y * THUMB_RADIUS;
+          const x = direction.x * thumbRadius;
+          const y = -direction.y * thumbRadius;
           const scale = DEPTH_SCALE_MIN + ((direction.z + 1) / 2) * DEPTH_SCALE_RANGE;
           const activeView = sceneController.getOrbitView();
 
@@ -71,6 +80,7 @@ export const OrbitGizmo = forwardRef<OrbitGizmoHandle, { sceneControllerRef: Ref
 
     function selectOrbitView(view: OrbitView, event: MouseEvent<HTMLButtonElement>) {
       event.currentTarget.blur();
+      onOrbitInteract?.();
       sceneControllerRef.current?.orbitTo(view);
     }
 
@@ -79,6 +89,7 @@ export const OrbitGizmo = forwardRef<OrbitGizmoHandle, { sceneControllerRef: Ref
         return;
       }
 
+      onOrbitInteract?.();
       dragRef.current = {
         pointerId: event.pointerId,
         lastX: event.clientX,
@@ -92,6 +103,11 @@ export const OrbitGizmo = forwardRef<OrbitGizmoHandle, { sceneControllerRef: Ref
     function dragSphere(event: PointerEvent<HTMLDivElement>) {
       const drag = dragRef.current;
       if (drag.pointerId !== event.pointerId) {
+        return;
+      }
+
+      if (event.buttons === 0) {
+        endDrag(event);
         return;
       }
 
@@ -126,12 +142,14 @@ export const OrbitGizmo = forwardRef<OrbitGizmoHandle, { sceneControllerRef: Ref
           <span className="orbit-gizmo__label">Orbit</span>
           <div
             className="orbit-sphere"
+            ref={sphereRef}
             role="group"
             aria-label="Drag to rotate the keyboard"
             onPointerDown={startDrag}
             onPointerMove={dragSphere}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
           >
             <span className="orbit-sphere__face" aria-hidden="true" />
             <span className="orbit-sphere__thumb" ref={thumbRef} aria-hidden="true" />

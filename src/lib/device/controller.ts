@@ -121,18 +121,18 @@ export function createDeviceController({ root, state }: { root: THREE.Group; sta
     refreshAllDots();
   }
 
-  function updateAnimations() {
+  function updateAnimations(deltaSeconds = 1 / 60) {
     if (!built) {
       return;
     }
 
     // Targets are derived from state immediately; this frame loop only eases meshes toward them.
     forEachDot(function(dot) {
-      animateMeshY(dot, 0.28);
+      animateMeshY(dot, 0.28, deltaSeconds);
     });
 
     built.sideButtons.forEach(function(button) {
-      animateMeshY(button, 0.32);
+      animateMeshY(button, 0.32, deltaSeconds);
     });
   }
 
@@ -186,7 +186,13 @@ export function createDeviceController({ root, state }: { root: THREE.Group; sta
     }
 
     root.updateWorldMatrix(true, true);
-    bounds.setFromObject(root);
+    bounds.makeEmpty();
+    // Measure only visible meshes so hidden overlay sprites do not pull the orbit pivot upward.
+    root.traverse(function(object) {
+      if (object instanceof THREE.Mesh && object.visible) {
+        bounds.expandByObject(object);
+      }
+    });
 
     if (bounds.isEmpty()) {
       return new THREE.Vector3();
@@ -264,19 +270,18 @@ function getSidePadding(state: RuntimeState) {
     return 1.55;
   }
 
+  if (state.mode === "arc") {
+    // Fanned outer dots need a wider body even when the thumb bars are hidden.
+    return (state.showSides ? 1.31 : 1.15) + ARC_HALF_GAP_X;
+  }
+
+  if (state.mode === "hable") {
+    // Diagonal outer dots span wider than the standard cell; thumb pads sit inside this width.
+    return 0.95;
+  }
+
   if (!state.showSides) {
     return 0.45;
-  }
-
-  if (state.mode === "arc") {
-    // Increase this base value to make the arc body wider overall.
-    const arcBodySidePadding = 1.31 + ARC_HALF_GAP_X;
-    return arcBodySidePadding;
-  }
-
-  // Hable thumb pads are centred, so body width only needs to cover the finger keys.
-  if (state.mode === "hable") {
-    return 0.75;
   }
 
   return 1.1;

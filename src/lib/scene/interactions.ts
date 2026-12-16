@@ -235,8 +235,14 @@ export function createInteractionController({
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    // Do not steal control input; repeatKeyboardActions also opts into browser key-repeat events.
-    if (isInteractiveContext(event) || (event.repeat && !state.repeatKeyboardActions)) {
+    // Do not steal control input or browser shortcuts; repeatKeyboardActions opts into key-repeat events.
+    if (
+      isInteractiveContext(event)
+      || event.ctrlKey
+      || event.metaKey
+      || event.altKey
+      || (event.repeat && !state.repeatKeyboardActions)
+    ) {
       return;
     }
 
@@ -278,10 +284,12 @@ export function createInteractionController({
   }
 
   function handleWindowBlur() {
-    // Browsers may omit keyup on blur; clear the chord and side visuals without firing actions.
+    // Browsers may omit keyup or pointerup on blur; clear active input without firing actions.
     clearChord();
     releaseSide("left", false);
     releaseSide("right", false);
+    resetPointerSession();
+    canvas.classList.remove("hit");
   }
 
   function handleDotKeydown(key: string, event: KeyboardEvent) {
@@ -402,6 +410,7 @@ export function createInteractionController({
 
   function handlePointerDown(event: PointerEvent) {
     if (event.button !== 0) {
+      canvas.classList.remove("hit");
       return;
     }
 
@@ -436,20 +445,17 @@ export function createInteractionController({
     const shouldActivate = isTrackedPointer && !pointerSession.moved && event.button === 0;
 
     resetPointerSession();
-    canvas.classList.remove("hit");
-
-    if (!shouldActivate) {
-      return;
-    }
 
     const object = pickAtEvent(event);
-    if (!object) {
+    canvas.classList.toggle("hit", event.pointerType !== "touch" && Boolean(object));
+
+    if (!shouldActivate || !object) {
       return;
     }
 
+    // Do not stopPropagation(): OrbitControls listens for pointerup on document to end capture/drag.
     if (object.userData.kind === "dot") {
       toggleDot(object.userData.number);
-      event.stopPropagation();
       return;
     }
 
@@ -464,7 +470,6 @@ export function createInteractionController({
     sideHoldTimers[side] = window.setTimeout(function releasePointerSide() {
       releaseSide(side, true);
     }, SIDE_HOLD_MS);
-    event.stopPropagation();
   }
 
   function handlePointerCancel() {

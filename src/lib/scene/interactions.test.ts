@@ -241,13 +241,61 @@ describe("interactions", () => {
     expect(state.typed).toBe("\n");
     vi.useRealTimers();
   });
+
+  it("lets pointerup bubble to document when clicking a dot or side button so OrbitControls can release", () => {
+    const { canvas, device, state } = setupInteraction();
+    document.body.appendChild(canvas);
+
+    const onDocumentPointerUp = vi.fn();
+    document.addEventListener("pointerup", onDocumentPointerUp);
+
+    const dotMesh = new THREE.Mesh();
+    dotMesh.userData = { kind: "dot", number: 1 };
+    (device.pickObject as ReturnType<typeof vi.fn>).mockReturnValue(dotMesh);
+
+    firePointerClick(canvas);
+
+    expect(state.activeDots.has(1)).toBe(true);
+    expect(onDocumentPointerUp).toHaveBeenCalledOnce();
+    expect(canvas.classList.contains("hit")).toBe(true);
+
+    document.removeEventListener("pointerup", onDocumentPointerUp);
+    canvas.remove();
+  });
+
+  it("ignores browser modifier shortcuts so Cmd/Ctrl/Alt combos do not stick dots active", () => {
+    const { state } = setupInteraction();
+
+    const metaEvent = new KeyboardEvent("keydown", { key: "f", metaKey: true, cancelable: true });
+    const ctrlEvent = new KeyboardEvent("keydown", { key: "d", ctrlKey: true, cancelable: true });
+    const altEvent = new KeyboardEvent("keydown", { key: "a", altKey: true, cancelable: true });
+
+    window.dispatchEvent(metaEvent);
+    window.dispatchEvent(ctrlEvent);
+    window.dispatchEvent(altEvent);
+
+    expect(metaEvent.defaultPrevented).toBe(false);
+    expect(ctrlEvent.defaultPrevented).toBe(false);
+    expect(altEvent.defaultPrevented).toBe(false);
+    expect(state.activeDots.size).toBe(0);
+    expect(state.sidePressed.left).toBe(false);
+  });
+
+  it("clears hover hit class on window blur", () => {
+    const { canvas } = setupInteraction();
+    canvas.classList.add("hit");
+
+    window.dispatchEvent(new Event("blur"));
+
+    expect(canvas.classList.contains("hit")).toBe(false);
+  });
 });
 
 function firePointerClick(canvas: HTMLCanvasElement) {
   canvas.dispatchEvent(
-    new PointerEvent("pointerdown", { button: 0, clientX: 10, clientY: 10, pointerId: 1 }),
+    new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 10, clientY: 10, pointerId: 1 }),
   );
   canvas.dispatchEvent(
-    new PointerEvent("pointerup", { button: 0, clientX: 10, clientY: 10, pointerId: 1 }),
+    new PointerEvent("pointerup", { bubbles: true, button: 0, clientX: 10, clientY: 10, pointerId: 1 }),
   );
 }

@@ -103,6 +103,20 @@ describe("built devices", () => {
     const flat = createDevice({ mode: "arc", angleDeg: 20 });
     expect(flat.root.children[0].rotation.x).toBeCloseTo(0);
   });
+
+  it.each(MODES)("%s keeps all dots inside the body width when side buttons are hidden", (mode) => {
+    const { root } = createDevice({ mode, showSides: false, keyDia: 0.62 });
+    root.updateWorldMatrix(true, true);
+
+    const body = meshes(root).find((mesh) => !mesh.userData.kind && mesh.parent?.type === "Group")!;
+    const bodyBox = new THREE.Box3().setFromObject(body);
+
+    for (const dot of dots(root)) {
+      const dotBox = new THREE.Box3().setFromObject(dot);
+      expect(dotBox.min.x).toBeGreaterThanOrEqual(bodyBox.min.x - 0.01);
+      expect(dotBox.max.x).toBeLessThanOrEqual(bodyBox.max.x + 0.01);
+    }
+  });
 });
 
 describe("controller updates", () => {

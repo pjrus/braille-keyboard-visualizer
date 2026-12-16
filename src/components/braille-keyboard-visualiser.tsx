@@ -58,7 +58,7 @@ export function BrailleKeyboardVisualiser() {
   const [settings, setSettings] = useState(createDefaultSettings);
   // The HUD and camera are session state; only control preferences are saved to local storage.
   const [hud, setHud] = useState(INITIAL_HUD);
-  const [cameraView, setCameraView] = useState<CameraView>("ergonomic");
+  const [cameraView, setCameraView] = useState<CameraView | null>("ergonomic");
   const [hasLoadedSettings, setHasLoadedSettings] = useState(false);
   const [isSceneReady, setIsSceneReady] = useState(false);
   const sceneApiRef = useRef<SceneApi | null>(null);
@@ -178,6 +178,10 @@ export function BrailleKeyboardVisualiser() {
     setCameraView(view);
   }, []);
 
+  const handleManualOrbit = useCallback(function handleManualOrbit() {
+    setCameraView(null);
+  }, []);
+
   const handleSceneReady = useCallback(function handleSceneReady(ready: boolean) {
     setIsSceneReady(ready);
   }, []);
@@ -193,6 +197,7 @@ export function BrailleKeyboardVisualiser() {
           settings={sceneSettings}
           sceneApiRef={sceneApiRef}
           onInteractionChange={handleInteractionChange}
+          onManualOrbit={handleManualOrbit}
           onReady={handleSceneReady}
         />
         <KeyboardHud

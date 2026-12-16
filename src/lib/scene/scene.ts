@@ -89,15 +89,18 @@ export function createScene(canvas: HTMLCanvasElement) {
   }
 
   function render() {
-    controls.update();
+    // Avoid double-updating OrbitControls while a camera preset animation is already updating it.
+    if (!cameraAnimationFrame) {
+      controls.update();
+    }
     renderer.render(scene, camera);
   }
 
-  function setView(name: CameraView) {
+  function setView(name: CameraView, target?: THREE.Vector3) {
     cancelCameraAnimation();
     // Unknown view names fall back to the initial camera composition.
     const view = CAMERA_VIEWS[name] || CAMERA_VIEWS.ergonomic;
-    animateCamera(camera, controls, view, controls.target, function storeAnimationFrame(frame) {
+    animateCamera(camera, controls, view, target ?? controls.target, function storeAnimationFrame(frame) {
       cameraAnimationFrame = frame;
     });
   }
@@ -273,19 +276,47 @@ function animateCameraTo(
 ) {
   const startPosition = fromPosition || camera.position.clone();
   const startTarget = fromTarget || controls.target.clone();
+  const startOffset = startPosition.clone().sub(startTarget);
+  const endOffset = toPosition.clone().sub(toTarget);
+  const startSpherical = new THREE.Spherical().setFromVector3(startOffset);
+  const endSpherical = new THREE.Spherical().setFromVector3(endOffset);
+
+  // Clamp polar angle to OrbitControls limits and keep azimuth steady when targeting exact poles.
+  endSpherical.phi = THREE.MathUtils.clamp(endSpherical.phi, controls.minPolarAngle, controls.maxPolarAngle);
+  if (Math.hypot(endOffset.x, endOffset.z) < 1e-4) {
+    endSpherical.theta = startSpherical.theta;
+  }
+
+  const twoPi = Math.PI * 2;
+  const deltaTheta = ((((endSpherical.theta - startSpherical.theta + Math.PI) % twoPi) + twoPi) % twoPi) - Math.PI;
+  const currentTarget = new THREE.Vector3();
+  const currentOffset = new THREE.Vector3();
+  const currentSpherical = new THREE.Spherical();
   const duration = 600;
   const start = performance.now();
 
   function tick(now: number) {
-    // Advance both camera and target together to avoid a visible pivot shift mid-transition.
+    // Advance both target and spherical orbit together so opposite views arc around the model.
     const progress = Math.min(1, (now - start) / duration);
     // Quadratic easing avoids abrupt camera motion at either end of a preset change.
     const eased = progress < 0.5
       ? 2 * progress * progress
       : 1 - Math.pow(-2 * progress + 2, 2) / 2;
 
-    camera.position.lerpVectors(startPosition, toPosition, eased);
-    controls.target.lerpVectors(startTarget, toTarget, eased);
+    currentTarget.lerpVectors(startTarget, toTarget, eased);
+    currentSpherical.set(
+      THREE.MathUtils.lerp(startSpherical.radius, endSpherical.radius, eased),
+      THREE.MathUtils.clamp(
+        THREE.MathUtils.lerp(startSpherical.phi, endSpherical.phi, eased),
+        controls.minPolarAngle,
+        controls.maxPolarAngle,
+      ),
+      startSpherical.theta + deltaTheta * eased,
+    );
+    currentOffset.setFromSpherical(currentSpherical);
+
+    camera.position.copy(currentTarget).add(currentOffset);
+    controls.target.copy(currentTarget);
     controls.update();
 
     if (progress < 1) {

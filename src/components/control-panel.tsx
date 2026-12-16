@@ -71,7 +71,7 @@ export function ControlPanel({
 }: {
   settings: Settings;
   geometry: Geometry;
-  cameraView: CameraView;
+  cameraView: CameraView | null;
   isSceneReady: boolean;
   onModeChange: (mode: Mode) => void;
   onGeometryChange: (key: GeometryKey, value: number) => void;

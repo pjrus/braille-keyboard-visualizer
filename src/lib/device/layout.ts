@@ -31,7 +31,7 @@ export function buildSideButtons(
       Math.min(spec.width, spec.depth) / 2,
     );
     const sideGeometry = extrudedSlab(sideShape, spec.height, 0.025);
-    const button = new THREE.Mesh(sideGeometry.clone(), materials.sideButton);
+    const button = new THREE.Mesh(sideGeometry, materials.sideButton);
     button.castShadow = true;
     button.receiveShadow = true;
     button.position.set(spec.offsetX, spec.baseY, spec.offsetZ);
@@ -78,14 +78,15 @@ export function buildInteractiveTargets(cell: THREE.Group, sideButtons: THREE.Me
   return targets;
 }
 
-export function animateMeshY(mesh: THREE.Mesh, speed: number) {
+export function animateMeshY(mesh: THREE.Mesh, speed: number, deltaSeconds = 1 / 60) {
   if (typeof mesh.userData.targetY !== "number") {
     return;
   }
 
-  // Exponential easing reaches the target without storing per-mesh animation state.
+  // Scale per-60fps-frame speed by elapsed time so motion matches across display refresh rates.
+  const factor = 1 - Math.pow(1 - speed, Math.min(deltaSeconds, 0.1) * 60);
   // Snap inside a small tolerance so fractional easing does not leave a key hovering indefinitely.
-  mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, mesh.userData.targetY, speed);
+  mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, mesh.userData.targetY, factor);
   if (Math.abs(mesh.position.y - mesh.userData.targetY) < 0.0005) {
     mesh.position.y = mesh.userData.targetY;
   }

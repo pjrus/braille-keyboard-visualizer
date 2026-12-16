@@ -10,10 +10,11 @@ import type { OrbitGizmoHandle } from "./orbit-gizmo";
 import { OrbitGizmo } from "./orbit-gizmo";
 
 export function KeyboardScene(
-  { settings, sceneApiRef, onInteractionChange, onReady }: {
+  { settings, sceneApiRef, onInteractionChange, onManualOrbit, onReady }: {
     settings: SceneSettings;
     sceneApiRef: RefObject<SceneApi | null>;
     onInteractionChange: (state: HudState) => void;
+    onManualOrbit?: () => void;
     onReady: (ready: boolean) => void;
   },
 ) {
@@ -26,6 +27,7 @@ export function KeyboardScene(
   const initialSettingsRef = useRef(settings);
   const orbitGizmoRef = useRef<OrbitGizmoHandle | null>(null);
   const onInteractionChangeRef = useRef(onInteractionChange);
+  const onManualOrbitRef = useRef(onManualOrbit);
   const onReadyRef = useRef(onReady);
   const [isWebglUnavailable, setIsWebglUnavailable] = useState(false);
 
@@ -33,6 +35,10 @@ export function KeyboardScene(
     // Keep the long-lived interaction controller pointed at the latest React callbacks.
     onInteractionChangeRef.current = onInteractionChange;
   }, [onInteractionChange]);
+
+  useEffect(function syncManualOrbitCallback() {
+    onManualOrbitRef.current = onManualOrbit;
+  }, [onManualOrbit]);
 
   useEffect(function syncReadyCallback() {
     onReadyRef.current = onReady;
@@ -88,12 +94,16 @@ export function KeyboardScene(
         link.click();
       },
       setView(view: CameraView) {
-        sceneController.setTarget(device.getFocusTarget());
-        sceneController.setView(view);
+        sceneController.setView(view, device.getFocusTarget());
       },
     };
     sceneApiRef.current = api;
     onReadyRef.current(true);
+
+    function handleControlsStart() {
+      onManualOrbitRef.current?.();
+    }
+    sceneController.controls.addEventListener("start", handleControlsStart);
 
     const resizeTarget = canvas.parentElement;
     // Observe the stage itself because panel/layout changes can resize the canvas without a window resize.
@@ -108,18 +118,22 @@ export function KeyboardScene(
     }
 
     let animationFrame = 0;
-    function renderFrame() {
-      device.updateAnimations();
+    let lastFrameTime = performance.now();
+    function renderFrame(now: number) {
+      const deltaSeconds = Math.max(0, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      device.updateAnimations(deltaSeconds);
       sceneController.render();
       // Keep the DOM gizmo aligned with the camera even when the user orbits by dragging the canvas.
       orbitGizmoRef.current?.sync(sceneController);
       animationFrame = window.requestAnimationFrame(renderFrame);
     }
-    renderFrame();
+    renderFrame(lastFrameTime);
 
     return function disposeKeyboardScene() {
       // Tear down every resource created above; development Strict Mode may mount this effect again.
       window.cancelAnimationFrame(animationFrame);
+      sceneController.controls.removeEventListener("start", handleControlsStart);
       resizeObserver?.disconnect();
       window.removeEventListener("resize", sceneController.resize);
       interaction.dispose();
@@ -185,7 +199,15 @@ export function KeyboardScene(
             <span>Use a browser with hardware acceleration enabled to explore the keyboard model.</span>
           </div>
         )
-        : <OrbitGizmo ref={orbitGizmoRef} sceneControllerRef={sceneControllerRef} />}
+        : (
+          <OrbitGizmo
+            ref={orbitGizmoRef}
+            sceneControllerRef={sceneControllerRef}
+            onOrbitInteract={function notifyManualOrbit() {
+              onManualOrbitRef.current?.();
+            }}
+          />
+        )}
     </div>
   );
 }

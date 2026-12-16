@@ -54,7 +54,7 @@ export function buildCell(
       color: "#14161c",
       font: "800 44px system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
     });
-    numberLabel.position.set(offset.x, 0.6, offset.z);
+    numberLabel.position.set(offset.x, baseOffset + KEY_HEIGHT / 2 + 0.38, offset.z);
     numberLabel.visible = false;
     cell.add(numberLabel);
     cell.userData.labels.push(numberLabel);
@@ -65,7 +65,7 @@ export function buildCell(
     color: "#ffffff",
     font: "800 66px system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
   });
-  letterLabel.position.set(0, 1.15, 0);
+  letterLabel.position.set(0, baseOffset + KEY_HEIGHT / 2 + 0.88, 0);
   letterLabel.visible = false;
   cell.add(letterLabel);
   cell.userData.letterLabel = letterLabel;
